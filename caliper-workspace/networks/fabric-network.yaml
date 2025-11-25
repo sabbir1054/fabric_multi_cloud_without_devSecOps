@@ -1,0 +1,29 @@
+---
+# Caliper Network Configuration for Multi-Cloud GKE Fabric Network
+# Direct Helm deployment (without Bevel GitOps)
+
+name: Water Sensor Multi-Cloud Fabric Network
+version: "2.0.0"
+
+caliper:
+  blockchain: fabric
+
+channels:
+  - channelName: sensorchannel
+    contracts:
+      - id: sensorcc
+        version: "1.0"
+
+organizations:
+  - mspid: org1MSP
+    identities:
+      certificates:
+        - name: 'Admin'
+          clientPrivateKey:
+            path: '../build/crypto-config/peerOrganizations/org1-net/users/Admin/msp/keystore/priv_sk'
+          clientSignedCert:
+            path: '../build/crypto-config/peerOrganizations/org1-net/users/Admin/msp/signcerts/cert.pem'
+          mspId: 'org1MSP'
+    connectionProfile:
+      path: 'networks/connection-profile-org1.yaml'
+      discover: true

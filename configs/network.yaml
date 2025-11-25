@@ -1,0 +1,341 @@
+##############################################################################################
+#  Hyperledger Bevel Network Configuration
+#  Multi-Cloud GKE Deployment - 2 Organizations on 2 Clusters
+#  Without Vault/GitOps (using Kubernetes secrets directly)
+##############################################################################################
+
+---
+# yaml-language-server: $schema=../bevel/platforms/network-schema.json
+network:
+  type: fabric
+  version: 2.5.4
+
+  # Environment section for Kubernetes setup
+  env:
+    type: "production"
+    proxy: none                    # No proxy for multi-cluster with LoadBalancer
+    retry_count: 50
+    external_dns: disabled
+    annotations:
+      service: {}
+      deployment: {}
+      pvc: {}
+
+  # Docker registry - using public Hyperledger images
+  docker:
+    url: "ghcr.io/hyperledger"
+    username: "docker_username"
+    password: "docker_password"
+
+  # Consensus configuration
+  consensus:
+    name: raft
+
+  # Orderer configuration
+  orderers:
+    - orderer:
+      type: orderer
+      name: orderer1
+      org_name: ordererorg
+      uri: orderer1.ordererorg-net:7050
+
+  # Channel configuration
+  channels:
+    - channel:
+      consortium: SensorConsortium
+      channel_name: sensorchannel
+      channel_status: new
+      osn_creator_org:
+        name: ordererorg
+      orderers:
+        - ordererorg
+      participants:
+        - organization:
+          name: org1
+          type: creator
+          org_status: new
+          peers:
+            - peer:
+              name: peer0
+              type: anchor
+              gossipAddress: peer0.org1-net:7051
+              peerAddress: peer0.org1-net:7051
+          ordererAddress: orderer1.ordererorg-net:7050
+        - organization:
+          name: org2
+          type: joiner
+          org_status: new
+          peers:
+            - peer:
+              name: peer0
+              type: anchor
+              gossipAddress: peer0.org2-net:7051
+              peerAddress: peer0.org2-net:7051
+          ordererAddress: orderer1.ordererorg-net:7050
+      endorsers:
+        - organization:
+          name: org1
+          peers:
+            - peer:
+              name: peer0
+              corepeerAddress: peer0.org1-net:7051
+              certificate: "/home/bevel/build/org1/server.crt"
+        - organization:
+          name: org2
+          peers:
+            - peer:
+              name: peer0
+              corepeerAddress: peer0.org2-net:7051
+              certificate: "/home/bevel/build/org2/server.crt"
+
+  # Organizations configuration
+  organizations:
+    # =========================================================================
+    # ORDERER ORGANIZATION - Cluster 1 (asia-south1-a)
+    # =========================================================================
+    - organization:
+      name: ordererorg
+      country: BD
+      state: Dhaka
+      location: Dhaka
+      subject: "O=Orderer,L=Dhaka,C=BD"
+      external_url_suffix: ordererorg.example.com
+      org_status: new
+      fabric_console: disabled
+      ca_data:
+        certificate: /home/bevel/build/ordererorg/server.crt
+
+      cloud_provider: gcp
+
+      k8s:
+        region: "asia-south1-a"
+        context: "gke_sabbir-thesis_asia-south1-a_cloud1-org1"
+        config_file: "/home/bevel/build/kubeconfig"
+
+      # Vault disabled - using K8s secrets
+      vault:
+        url: ""
+        root_token: ""
+        secret_path: ""
+
+      # GitOps disabled - direct Helm deployment
+      gitops:
+        git_protocol: "https"
+        git_url: "https://github.com/placeholder/bevel.git"
+        branch: "main"
+        release_dir: "platforms/hyperledger-fabric/releases/dev"
+        chart_source: "platforms/hyperledger-fabric/charts"
+        git_repo: "github.com/placeholder/bevel.git"
+        username: "placeholder"
+        password: "placeholder"
+        email: "placeholder@example.com"
+        private_key: "/home/bevel/build/gitops"
+
+      services:
+        ca:
+          name: ca
+          subject: "/C=BD/ST=Dhaka/L=Dhaka/O=Orderer/CN=ca.ordererorg-net"
+          type: ca
+          grpc:
+            port: 7054
+
+        consensus:
+          name: raft
+
+        orderers:
+          - orderer:
+            name: orderer1
+            type: orderer
+            consensus: raft
+            grpc:
+              port: 7050
+            metrics:
+              enabled: true
+              port: 9443
+            ordererAddress: orderer1.ordererorg-net:7050
+
+    # =========================================================================
+    # ORG1 - Cluster 1 (asia-south1-a)
+    # =========================================================================
+    - organization:
+      name: org1
+      country: BD
+      state: Dhaka
+      location: Dhaka
+      subject: "O=Org1,OU=Org1,L=Dhaka,C=BD"
+      external_url_suffix: org1.example.com
+      org_status: new
+      orderer_org: ordererorg
+      fabric_console: disabled
+      ca_data:
+        certificate: /home/bevel/build/org1/server.crt
+
+      cloud_provider: gcp
+
+      k8s:
+        region: "asia-south1-a"
+        context: "gke_sabbir-thesis_asia-south1-a_cloud1-org1"
+        config_file: "/home/bevel/build/kubeconfig"
+
+      vault:
+        url: ""
+        root_token: ""
+        secret_path: ""
+
+      gitops:
+        git_protocol: "https"
+        git_url: "https://github.com/placeholder/bevel.git"
+        branch: "main"
+        release_dir: "platforms/hyperledger-fabric/releases/dev"
+        chart_source: "platforms/hyperledger-fabric/charts"
+        git_repo: "github.com/placeholder/bevel.git"
+        username: "placeholder"
+        password: "placeholder"
+        email: "placeholder@example.com"
+        private_key: "/home/bevel/build/gitops"
+
+      users:
+        - user:
+          identity: user1
+          attributes:
+            - key: "hf.Revoker"
+              value: "true"
+
+      services:
+        ca:
+          name: ca
+          subject: "/C=BD/ST=Dhaka/L=Dhaka/O=Org1/CN=ca.org1-net"
+          type: ca
+          grpc:
+            port: 7054
+
+        peers:
+          - peer:
+            name: peer0
+            type: anchor
+            gossippeeraddress: peer0.org1-net:7051
+            peerAddress: peer0.org1-net:7051
+            cli: enabled
+            cactus_connector: disabled
+            grpc:
+              port: 7051
+            events:
+              port: 7053
+            couchdb:
+              port: 5984
+            restserver:
+              targetPort: 20001
+              port: 20001
+            expressapi:
+              targetPort: 3000
+              port: 3000
+            metrics:
+              enabled: true
+              port: 9443
+            chaincodes:
+              - name: "sensor_cc"
+                version: "1"
+                sequence: "1"
+                maindirectory: "src"
+                lang: "node"
+                repository:
+                  username: "placeholder"
+                  password: "placeholder"
+                  url: "github.com/placeholder/chaincode.git"
+                  branch: main
+                  path: "chaincode-typescript"
+                arguments: '""'
+                endorsements: ""
+
+    # =========================================================================
+    # ORG2 - Cluster 2 (asia-south1-b)
+    # =========================================================================
+    - organization:
+      name: org2
+      country: BD
+      state: Chittagong
+      location: Chittagong
+      subject: "O=Org2,OU=Org2,L=Chittagong,C=BD"
+      external_url_suffix: org2.example.com
+      org_status: new
+      orderer_org: ordererorg
+      fabric_console: disabled
+      ca_data:
+        certificate: /home/bevel/build/org2/server.crt
+
+      cloud_provider: gcp
+
+      k8s:
+        region: "asia-south1-b"
+        context: "gke_sabbir-thesis_asia-south1-b_cloud2-org2"
+        config_file: "/home/bevel/build/kubeconfig"
+
+      vault:
+        url: ""
+        root_token: ""
+        secret_path: ""
+
+      gitops:
+        git_protocol: "https"
+        git_url: "https://github.com/placeholder/bevel.git"
+        branch: "main"
+        release_dir: "platforms/hyperledger-fabric/releases/dev"
+        chart_source: "platforms/hyperledger-fabric/charts"
+        git_repo: "github.com/placeholder/bevel.git"
+        username: "placeholder"
+        password: "placeholder"
+        email: "placeholder@example.com"
+        private_key: "/home/bevel/build/gitops"
+
+      users:
+        - user:
+          identity: user1
+          attributes:
+            - key: "hf.Revoker"
+              value: "true"
+
+      services:
+        ca:
+          name: ca
+          subject: "/C=BD/ST=Chittagong/L=Chittagong/O=Org2/CN=ca.org2-net"
+          type: ca
+          grpc:
+            port: 7054
+
+        peers:
+          - peer:
+            name: peer0
+            type: anchor
+            gossippeeraddress: peer0.org2-net:7051
+            peerAddress: peer0.org2-net:7051
+            cli: enabled
+            cactus_connector: disabled
+            grpc:
+              port: 7051
+            events:
+              port: 7053
+            couchdb:
+              port: 5984
+            restserver:
+              targetPort: 20001
+              port: 20001
+            expressapi:
+              targetPort: 3000
+              port: 3000
+            metrics:
+              enabled: true
+              port: 9443
+            chaincodes:
+              - name: "sensor_cc"
+                version: "1"
+                sequence: "1"
+                maindirectory: "src"
+                lang: "node"
+                repository:
+                  username: "placeholder"
+                  password: "placeholder"
+                  url: "github.com/placeholder/chaincode.git"
+                  branch: main
+                  path: "chaincode-typescript"
+                arguments: '""'
+                endorsements: ""

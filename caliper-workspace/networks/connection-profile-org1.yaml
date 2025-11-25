@@ -1,0 +1,49 @@
+---
+# Connection Profile for Org1 - Multi-Cloud GKE Deployment
+# IPs updated for current deployment
+
+name: Org1 Connection Profile
+version: "1.0.0"
+
+client:
+  organization: org1
+  connection:
+    timeout:
+      peer:
+        endorser: "300"
+      orderer: "300"
+
+channels:
+  sensorchannel:
+    orderers:
+      - orderer1.ordererorg-net
+    peers:
+      peer0.org1-net:
+        endorsingPeer: true
+        chaincodeQuery: true
+        ledgerQuery: true
+        eventSource: true
+
+organizations:
+  org1:
+    mspid: org1MSP
+    peers:
+      - peer0.org1-net
+
+orderers:
+  orderer1.ordererorg-net:
+    url: grpcs://35.200.196.220:7050
+    tlsCACerts:
+      path: ../build/crypto-config/ordererOrganizations/ordererorg-net/orderers/orderer1.ordererorg-net/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: orderer1.ordererorg-net
+      hostnameOverride: orderer1.ordererorg-net
+
+peers:
+  peer0.org1-net:
+    url: grpcs://34.180.8.25:7051
+    tlsCACerts:
+      path: ../build/crypto-config/peerOrganizations/org1-net/peers/peer0.org1-net/tls/ca.crt
+    grpcOptions:
+      ssl-target-name-override: peer0.org1-net
+      hostnameOverride: peer0.org1-net

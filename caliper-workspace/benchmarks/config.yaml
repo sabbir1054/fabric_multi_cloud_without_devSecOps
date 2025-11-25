@@ -1,0 +1,62 @@
+---
+# Hyperledger Caliper Benchmark Configuration
+# Multi-Cloud GKE Fabric Network Performance Testing
+# Optimized for cross-region latency
+
+test:
+  name: Water Sensor Multi-Cloud Benchmark
+  description: Performance benchmarking for Water Sensor Ranking Chaincode on Multi-Cloud GKE
+  workers:
+    number: 2 # Reduced workers to avoid connection saturation
+  rounds:
+    # =============================
+    # WARMUP PHASE
+    # =============================
+    - label: load-100tps
+      description: Warmup phase with very low load
+      txNumber: 500
+      rateControl:
+        type: fixed-rate
+        opts:
+          tps: 100
+      workload:
+        module: benchmarks/workload/addSensorReadings.js
+        arguments:
+          batchSize: 5
+
+    # =============================
+    # LOW TPS TESTS (Multi-cloud friendly)
+    # =============================
+    - label: write-500tps
+      description: Write test at 5 TPS
+      txNumber: 1000
+      rateControl:
+        type: fixed-rate
+        opts:
+          tps: 500
+      workload:
+        module: benchmarks/workload/addSensorReadings.js
+        arguments:
+          batchSize: 5
+
+    - label: write-1000tps
+      description: Write test at 10 TPS
+      txNumber: 2000
+      rateControl:
+        type: fixed-rate
+        opts:
+          tps: 1000
+      workload:
+        module: benchmarks/workload/addSensorReadings.js
+        arguments:
+          batchSize: 5
+
+monitors:
+  resource:
+    - module: process
+      options:
+        interval: 1
+        processes:
+          - command: node
+            arguments: caliper
+            multiOutput: avg
